@@ -1,0 +1,2852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jet-Wash Fun! — Cartoon Cleaning Game</title>
+<style>
+  /* ==========================================================================
+     RESET & ACCESSIBLE ERGONOMICS (iPad, Smart TV, Eye-Gaze VOCA, Switch)
+     ========================================================================== */
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    background: #38BDF8;
+    font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #0F172A;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Full-viewport interactive game canvas */
+  #gameCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  /* ==========================================================================
+     TOP HUD: HUGE SCENE BUTTONS (TOP-LEFT) & ACCESSIBLE CONTROLS (TOP-RIGHT)
+     ========================================================================== */
+  .top-hud {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+    pointer-events: none;
+  }
+
+  .scene-dock {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .scene-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 84px;
+    min-height: 70px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #0F172A;
+    border: 4px solid #1E293B;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #1E293B;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    outline: none;
+  }
+
+  .scene-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #1E293B;
+  }
+
+  .scene-btn.active {
+    background: #FDE047;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 #1E293B;
+  }
+
+  .scene-btn:focus-visible {
+    outline: 5px solid #38BDF8;
+    outline-offset: 2px;
+  }
+
+  .scene-btn svg {
+    width: 48px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+
+  .pill-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 68px;
+    min-height: 66px;
+    padding: 10px 18px;
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 4px solid #1E293B;
+    border-radius: 22px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #1E293B;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    outline: none;
+  }
+
+  .pill-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #1E293B;
+  }
+
+  .pill-btn:focus-visible {
+    outline: 5px solid #FACC15;
+    outline-offset: 2px;
+  }
+
+  .pill-btn.mode-touch  { background: #FEF08A; }
+  .pill-btn.mode-gaze   { background: #C4B5FD; }
+  .pill-btn.mode-switch { background: #86EFAC; }
+  .pill-btn.muted       { background: #FECACA; }
+  .pill-btn.fs-active   { background: #BAE6FD; }
+
+  .pill-btn svg {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  /* Graceful theatre/expanded fallback when native Fullscreen API is unavailable */
+  body.theatre-mode .top-hud {
+    padding: 6px 10px 4px 10px;
+  }
+  body.theatre-mode .scene-btn {
+    min-height: 58px;
+    padding: 4px 10px;
+  }
+  body.theatre-mode .pill-btn {
+    min-height: 56px;
+    padding: 6px 14px;
+  }
+
+  /* ==========================================================================
+     SWITCH / TAP GIANT PULSING SPRAY BUTTON (Bottom Center)
+     ========================================================================== */
+  #switchSprayWrap {
+    position: absolute;
+    left: 50%;
+    bottom: max(22px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 25;
+    display: none;
+    pointer-events: auto;
+  }
+
+  #switchSprayWrap.visible {
+    display: block;
+  }
+
+  .giant-spray-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-width: 260px;
+    min-height: 84px;
+    padding: 16px 38px;
+    background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+    color: #FFFFFF;
+    border: 5px solid #1E293B;
+    border-radius: 999px;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-shadow: 0 3px 0 #0F172A;
+    box-shadow: 0 9px 0 #1E293B, 0 16px 30px rgba(2, 132, 199, 0.45);
+    cursor: pointer;
+    animation: pulseSpray 1.5s infinite ease-in-out;
+  }
+
+  .giant-spray-btn:active {
+    transform: translateY(5px);
+    box-shadow: 0 4px 0 #1E293B;
+    animation: none;
+  }
+
+  @keyframes pulseSpray {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  /* ==========================================================================
+     CELEBRATION OVERLAY (Banner + Large Accessible Bottom Buttons)
+     ========================================================================== */
+  #celebrationOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(92px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)) 16px;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.35s ease, visibility 0.35s ease;
+  }
+
+  #celebrationOverlay.show {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .celebration-banner {
+    background: linear-gradient(180deg, #FEF08A 0%, #FACC15 100%);
+    border: 6px solid #1E293B;
+    border-radius: 32px;
+    padding: 12px 36px;
+    box-shadow: 0 10px 0 #1E293B, 0 18px 36px rgba(15, 23, 42, 0.3);
+    text-align: center;
+    transform: scale(0.65);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  #celebrationOverlay.show .celebration-banner {
+    transform: scale(1);
+  }
+
+  .celebration-title {
+    margin: 0;
+    font-size: clamp(26px, 4.8vw, 50px);
+    font-weight: 900;
+    color: #0F172A;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+  }
+
+  .celebration-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .big-action-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-width: 230px;
+    min-height: 82px;
+    padding: 16px 34px;
+    border: 5px solid #1E293B;
+    border-radius: 28px;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 900;
+    color: #0F172A;
+    cursor: pointer;
+    box-shadow: 0 8px 0 #1E293B, 0 14px 28px rgba(15, 23, 42, 0.28);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.25s ease;
+    outline: none;
+  }
+
+  .big-action-btn:active {
+    transform: translateY(5px);
+    box-shadow: 0 3px 0 #1E293B;
+  }
+
+  .big-action-btn.locked {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .big-action-btn.wash-again {
+    background: linear-gradient(180deg, #BAE6FD 0%, #38BDF8 100%);
+  }
+
+  .big-action-btn.next-scene {
+    background: linear-gradient(180deg, #BBF7D0 0%, #22C55E 100%);
+  }
+
+  .big-action-btn svg {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  /* ==========================================================================
+     GAZE / HOVER DWELL RING OVERLAY (1.2s animated SVG ring)
+     ========================================================================== */
+  #dwellRing {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 82px;
+    height: 82px;
+    margin-left: -41px;
+    margin-top: -41px;
+    z-index: 100;
+    pointer-events: none;
+    display: none;
+  }
+
+  #dwellRing.active {
+    display: block;
+  }
+
+  #dwellRing circle.bg {
+    fill: rgba(255, 255, 255, 0.4);
+    stroke: rgba(30, 41, 59, 0.5);
+    stroke-width: 7;
+  }
+
+  #dwellRing circle.fg {
+    fill: none;
+    stroke: #FACC15;
+    stroke-width: 7;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+    stroke-dasharray: 188.5;
+    stroke-dashoffset: 188.5;
+  }
+
+  @media (max-width: 720px) {
+    .scene-btn {
+      min-width: 68px;
+      min-height: 64px;
+      padding: 5px 8px;
+      font-size: 12px;
+      border-radius: 16px;
+    }
+    .scene-btn svg {
+      width: 40px;
+      height: 26px;
+    }
+    .pill-btn {
+      min-width: 64px;
+      min-height: 64px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    .pill-btn .btn-label {
+      display: none;
+    }
+    .pill-btn.mode-btn .btn-label {
+      display: inline;
+    }
+    .big-action-btn {
+      min-width: 180px;
+      min-height: 72px;
+      padding: 12px 22px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Main Full-Viewport Game Canvas -->
+  <canvas id="gameCanvas" aria-label="Cartoon Jet-Wash Cleaning Game"></canvas>
+
+  <!-- Top HUD: Scene Selector (Top-Left) & Control Modes + Sound (Top-Right) -->
+  <header class="top-hud">
+    <nav class="scene-dock" aria-label="Choose what to wash">
+      <button class="scene-btn active dwell-target" data-scene="car" type="button">
+        <svg viewBox="0 0 64 42" fill="none">
+          <path d="M10 26L15 14C16.5 10.5 19.5 9 23 9H41C44.5 9 47.5 10.5 49 14L54 26" fill="#EF4444" stroke="#1E293B" stroke-width="3.2" stroke-linejoin="round"/>
+          <rect x="6" y="22" width="52" height="12" rx="5" fill="#EF4444" stroke="#1E293B" stroke-width="3.2"/>
+          <path d="M17 22L20 13.5H44L47 22H17Z" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="18" cy="34" r="6" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <circle cx="18" cy="34" r="2.2" fill="#E2E8F0"/>
+          <circle cx="46" cy="34" r="6" fill="#334155" stroke="#1E293B" stroke-width="3"/>
+          <circle cx="46" cy="34" r="2.2" fill="#E2E8F0"/>
+        </svg>
+        <span>CAR</span>
+      </button>
+
+      <button class="scene-btn dwell-target" data-scene="bus" type="button">
+        <svg viewBox="0 0 64 42" fill="none">
+          <rect x="7" y="6" width="50" height="28" rx="7" fill="#FACC15" stroke="#1E293B" stroke-width="3.2"/>
+          <rect x="7" y="22" width="50" height="6" fill="#EF4444"/>
+          <rect x="12" y="10" width="11" height="9" rx="2" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.2"/>
+          <rect x="26" y="10" width="12" height="9" rx="2" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.2"/>
+          <rect x="41" y="10" width="11" height="9" rx="2" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.2"/>
+          <circle cx="18" cy="35" r="5.5" fill="#334155" stroke="#1E293B" stroke-width="2.8"/>
+          <circle cx="46" cy="35" r="5.5" fill="#334155" stroke="#1E293B" stroke-width="2.8"/>
+        </svg>
+        <span>BUS</span>
+      </button>
+
+      <button class="scene-btn dwell-target" data-scene="lorry" type="button">
+        <svg viewBox="0 0 64 42" fill="none">
+          <rect x="5" y="9" width="37" height="24" rx="3" fill="#FB923C" stroke="#1E293B" stroke-width="3.2"/>
+          <rect x="8" y="14" width="31" height="12" rx="2" fill="#FFFFFF"/>
+          <path d="M42 15H53L58 23V33H42V15Z" fill="#2563EB" stroke="#1E293B" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M45 18H51.5L54.5 23H45V18Z" fill="#BAE6FD" stroke="#1E293B" stroke-width="2"/>
+          <circle cx="15" cy="34" r="5.5" fill="#334155" stroke="#1E293B" stroke-width="2.8"/>
+          <circle cx="31" cy="34" r="5.5" fill="#334155" stroke="#1E293B" stroke-width="2.8"/>
+          <circle cx="50" cy="34" r="5.5" fill="#334155" stroke="#1E293B" stroke-width="2.8"/>
+        </svg>
+        <span>LORRY</span>
+      </button>
+
+      <button class="scene-btn dwell-target" data-scene="house" type="button">
+        <svg viewBox="0 0 64 42" fill="none">
+          <path d="M6 19L32 4L58 19" fill="#EF4444" stroke="#1E293B" stroke-width="3.2" stroke-linejoin="round"/>
+          <rect x="12" y="18" width="40" height="21" fill="#FEF3C7" stroke="#1E293B" stroke-width="3"/>
+          <rect x="17" y="22" width="11" height="11" rx="1.5" fill="#7DD3FC" stroke="#1E293B" stroke-width="2.2"/>
+          <rect x="36" y="22" width="11" height="11" rx="1.5" fill="#7DD3FC" stroke="#1E293B" stroke-width="2.2"/>
+          <path d="M22.5 22v11M17 27.5h11M41.5 22v11M36 27.5h11" stroke="#1E293B" stroke-width="1.8"/>
+        </svg>
+        <span>HOUSE</span>
+      </button>
+    </nav>
+
+    <div class="controls-bar">
+      <button id="modeBtn" class="pill-btn mode-btn mode-touch dwell-target" type="button" aria-label="Change control mode">
+        <span id="modeIcon" aria-hidden="true"></span>
+        <span id="modeLabel" class="btn-label">TOUCH</span>
+      </button>
+
+      <button id="soundBtn" class="pill-btn dwell-target" type="button" aria-label="Toggle sound">
+        <span id="soundIcon" aria-hidden="true"></span>
+        <span class="btn-label">SOUND</span>
+      </button>
+
+      <button id="fullscreenBtn" class="pill-btn dwell-target" type="button" aria-label="Enter full screen" title="Enter full screen">
+        <span id="fullscreenIcon" aria-hidden="true"></span>
+        <span id="fullscreenLabel" class="btn-label">FULL</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Giant Pulsing SPRAY Button for Switch / Tap Mode -->
+  <div id="switchSprayWrap">
+    <button id="switchSprayBtn" class="giant-spray-btn dwell-target" type="button">
+      <svg viewBox="0 0 36 36" width="38" height="38" fill="none">
+        <path d="M18 4C18 4 8 15 8 22C8 27.5 12.5 32 18 32C23.5 32 28 27.5 28 22C28 15 18 4 18 4Z" fill="#E0F2FE" stroke="#1E293B" stroke-width="3"/>
+        <path d="M14 22C14 19 16 15.5 17 13.5" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <span>SPRAY!</span>
+    </button>
+  </div>
+
+  <!-- Celebration Overlay -->
+  <div id="celebrationOverlay" aria-live="polite">
+    <div class="celebration-banner">
+      <h1 class="celebration-title">SPARKLING CLEAN!</h1>
+    </div>
+
+    <div class="celebration-actions">
+      <button id="washAgainBtn" class="big-action-btn wash-again dwell-target" type="button">
+        <svg viewBox="0 0 36 36" fill="none" stroke="#1E293B" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M29 18A11 11 0 1 1 25.5 9.8"/>
+          <path d="M26 4v7h-7"/>
+        </svg>
+        <span>WASH AGAIN</span>
+      </button>
+
+      <button id="nextSceneBtn" class="big-action-btn next-scene dwell-target" type="button">
+        <span>NEXT!</span>
+        <svg viewBox="0 0 36 36" fill="none" stroke="#1E293B" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 18h21"/>
+          <path d="M19 9l9 9-9 9"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Gaze / Hover Dwell Progress Ring (1.2 seconds) -->
+  <svg id="dwellRing" viewBox="0 0 72 72" aria-hidden="true">
+    <circle class="bg" cx="36" cy="36" r="30"/>
+    <circle class="fg" id="dwellCircle" cx="36" cy="36" r="30"/>
+  </svg>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  /* ==========================================================================
+     1. FIXED LOGICAL WORLD (1200 x 800) & DEDICATED OFFSCREEN DIRT CANVASES
+     ========================================================================== */
+  const LOGICAL_W = 1200;
+  const LOGICAL_H = 800;
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Dedicated offscreen canvases — fixed 1200x800, NEVER resized or cleared by DPR
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = LOGICAL_W;
+  maskCanvas.height = LOGICAL_H;
+  const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+  const dirtCanvas = document.createElement('canvas');
+  dirtCanvas.width = LOGICAL_W;
+  dirtCanvas.height = LOGICAL_H;
+  const dirtCtx = dirtCanvas.getContext('2d');
+
+  // Viewport transform state
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let stageScale = 1;
+  let stageOffsetX = 0;
+  let stageOffsetY = 0;
+
+  // Game state
+  const SCENES = ['car', 'bus', 'lorry', 'house'];
+  let currentScene = 'car';
+  let controlMode = 'touch'; // 'touch' | 'gaze' | 'switch'
+  let soundEnabled = true;
+
+  // Dirt tracking grid (20px step over 1200x800)
+  let dirtPoints = [];
+  let totalDirtPoints = 0;
+  let cleanedCount = 0;
+
+  // Celebration & Auto-rinse state
+  let autoRinseActive = false;
+  let autoRinseAlpha = 1;
+  let isCelebrating = false;
+  let celebrationStartTime = 0;
+  let celebrationButtonsUnlocked = false;
+  let trophyBounceOffset = 0;
+  let trophyBounceVel = 0;
+  let lastTrophyBounce = 0;
+  let lastRocketTime = 0;
+
+  // Pointer & Spray state (in 1200x800 logical coordinates)
+  let isSpraying = false;
+  let pointerX = LOGICAL_W * 0.5;
+  let pointerY = LOGICAL_H * 0.5;
+  let smoothPointerX = LOGICAL_W * 0.5;
+  let smoothPointerY = LOGICAL_H * 0.5;
+  let lastSprayX = null;
+  let lastSprayY = null;
+  let nozzleAngle = -Math.PI * 0.65;
+
+  // Switch / Tap automated sweeping arc
+  let autoSweep = null;
+
+  // Gaze dwell state (1.2s)
+  const DWELL_DURATION = 1200;
+  let dwellTarget = null; // DOM element OR 'trophy'
+  let dwellStart = 0;
+  const dwellRing = document.getElementById('dwellRing');
+  const dwellCircle = document.getElementById('dwellCircle');
+  const DWELL_CIRCUMFERENCE = 2 * Math.PI * 30;
+
+  // Particle pools
+  const droplets = [];
+  const foamBubbles = [];
+  const sparkles = [];
+  const confetti = [];
+  const fireworks = [];
+  const rockets = [];
+  const balloons = [];
+  const celebBubbles = [];
+
+  // DOM References
+  const modeBtn = document.getElementById('modeBtn');
+  const modeIcon = document.getElementById('modeIcon');
+  const modeLabel = document.getElementById('modeLabel');
+  const soundBtn = document.getElementById('soundBtn');
+  const soundIcon = document.getElementById('soundIcon');
+  const fullscreenBtn = document.getElementById('fullscreenBtn');
+  const fullscreenIcon = document.getElementById('fullscreenIcon');
+  const fullscreenLabel = document.getElementById('fullscreenLabel');
+  const switchSprayWrap = document.getElementById('switchSprayWrap');
+  const switchSprayBtn = document.getElementById('switchSprayBtn');
+  const celebrationOverlay = document.getElementById('celebrationOverlay');
+  const washAgainBtn = document.getElementById('washAgainBtn');
+  const nextSceneBtn = document.getElementById('nextSceneBtn');
+  const sceneButtons = Array.from(document.querySelectorAll('.scene-btn'));
+
+  /* ==========================================================================
+     2. SYNTHESIZED WEB AUDIO SOUND ENGINE (Zero External Files)
+     ========================================================================== */
+  const SoundEngine = {
+    ctx: null,
+    sprayGain: null,
+    isSprayPlaying: false,
+    lastBloopTime: 0,
+
+    unlock() {
+      try {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this._setupSprayNode();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      } catch (e) { /* Ignore audio restrictions */ }
+    },
+
+    _setupSprayNode() {
+      if (!this.ctx) return;
+      const bufferSize = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        data[i] = (b0 + b1 + b2 + w * 0.14) * 0.55;
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1100;
+      filter.Q.value = 0.65;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+      this.sprayGain = gain;
+    },
+
+    setSpraying(active) {
+      if (!this.ctx || !this.sprayGain) return;
+      const now = this.ctx.currentTime;
+      const target = (active && soundEnabled) ? 0.22 : 0;
+      this.sprayGain.gain.setTargetAtTime(target, now, 0.05);
+      this.isSprayPlaying = active && soundEnabled;
+
+      if (this.isSprayPlaying && now - this.lastBloopTime > 0.2 && Math.random() < 0.4) {
+        this.lastBloopTime = now;
+        this.playBloop();
+      }
+    },
+
+    playBloop() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const freq = 420 + Math.random() * 440;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.6, now + 0.08);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    },
+
+    playClick() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(720, now + 0.06);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    },
+
+    playRinseChime() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + i * 0.065);
+        gain.gain.setValueAtTime(0.09, now + i * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.32);
+      });
+    },
+
+    playTrophyArpeggio() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.05);
+        gain.gain.setValueAtTime(0.11, now + i * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.42);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + i * 0.05);
+        osc.stop(now + i * 0.05 + 0.45);
+      });
+    },
+
+    playMarimbaPop() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      const f = notes[Math.floor(Math.random() * notes.length)];
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    },
+
+    playFireworkBurst() {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220 + Math.random() * 110, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    },
+
+    playCelebration(scene) {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+      // Triumphant brass/bell fanfare
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.24 },
+        { f: 659.25, t: 0.14, d: 0.24 },
+        { f: 783.99, t: 0.28, d: 0.24 },
+        { f: 1046.50, t: 0.44, d: 0.65 },
+        { f: 783.99, t: 0.44, d: 0.65 },
+        { f: 523.25, t: 0.44, d: 0.65 }
+      ];
+      notes.forEach(n => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gain.gain.setValueAtTime(0.001, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.16, now + n.t + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.05);
+      });
+
+      setTimeout(() => this.playTrophyArpeggio(), 380);
+      setTimeout(() => this.playSceneSound(scene), 720);
+    },
+
+    playSceneSound(scene) {
+      if (!this.ctx || !soundEnabled) return;
+      const now = this.ctx.currentTime;
+
+      if (scene === 'car') {
+        // Cheerful Beep-Beep!
+        [0, 0.22].forEach(off => {
+          [440, 554.37].forEach(freq => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 1400;
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + off);
+            gain.gain.setValueAtTime(0.07, now + off);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.16);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + off);
+            osc.stop(now + off + 0.18);
+          });
+        });
+      } else if (scene === 'bus') {
+        // Friendly bus horn
+        [0, 0.26].forEach(off => {
+          [329.63, 415.30].forEach(freq => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 1100;
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + off);
+            gain.gain.setValueAtTime(0.075, now + off);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.2);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + off);
+            osc.stop(now + off + 0.22);
+          });
+        });
+      } else if (scene === 'lorry') {
+        // Deep friendly lorry air horn
+        [196, 246.94, 293.66].forEach(freq => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 820;
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.065, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        });
+      } else {
+        // House chime + cute cat meow!
+        [{ f: 880, t: 0, d: 0.3 }, { f: 659.25, t: 0.2, d: 0.35 }].forEach(n => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          gain.gain.setValueAtTime(0.13, now + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.04);
+        });
+        // Cute rising-then-falling cat meow
+        const meow = this.ctx.createOscillator();
+        const mGain = this.ctx.createGain();
+        meow.type = 'triangle';
+        meow.frequency.setValueAtTime(620, now + 0.48);
+        meow.frequency.exponentialRampToValueAtTime(920, now + 0.62);
+        meow.frequency.exponentialRampToValueAtTime(520, now + 0.85);
+        mGain.gain.setValueAtTime(0.001, now + 0.48);
+        mGain.gain.linearRampToValueAtTime(0.12, now + 0.55);
+        mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+        meow.connect(mGain);
+        mGain.connect(this.ctx.destination);
+        meow.start(now + 0.48);
+        meow.stop(now + 0.9);
+      }
+    }
+  };
+
+  /* ==========================================================================
+     3. SHAPE HELPERS & BULLETPROOF DIRT / MASK GENERATION (1200 x 800)
+     ========================================================================== */
+  function roundedRectPath(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  function drawStarPath(c, cx, cy, spikes, outerR, innerR) {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    c.beginPath();
+    c.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      c.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      c.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    c.closePath();
+  }
+
+  /**
+   * Draws the exact solid white cleanable silhouette onto maskCanvas.
+   */
+  function drawCleanableMask(c, scene) {
+    c.fillStyle = '#FFFFFF';
+    if (scene === 'car') {
+      c.beginPath();
+      c.moveTo(310, 390);
+      c.quadraticCurveTo(360, 235, 495, 230);
+      c.lineTo(705, 230);
+      c.quadraticCurveTo(835, 235, 885, 390);
+      c.lineTo(975, 405);
+      c.quadraticCurveTo(1020, 415, 1020, 470);
+      c.lineTo(1020, 545);
+      c.quadraticCurveTo(1020, 575, 980, 575);
+      c.lineTo(220, 575);
+      c.quadraticCurveTo(180, 575, 180, 545);
+      c.lineTo(180, 470);
+      c.quadraticCurveTo(180, 415, 225, 405);
+      c.closePath();
+      c.fill();
+      // Include chunky wheels in cleanable silhouette
+      c.beginPath();
+      c.arc(365, 575, 82, 0, Math.PI * 2);
+      c.arc(835, 575, 82, 0, Math.PI * 2);
+      c.fill();
+    } else if (scene === 'bus') {
+      roundedRectPath(c, 160, 210, 880, 370, 52);
+      c.fill();
+      c.beginPath();
+      c.arc(340, 580, 74, 0, Math.PI * 2);
+      c.arc(845, 580, 74, 0, Math.PI * 2);
+      c.fill();
+    } else if (scene === 'lorry') {
+      // Big cargo trailer
+      roundedRectPath(c, 115, 215, 650, 345, 24);
+      c.fill();
+      // Friendly blue cab
+      c.beginPath();
+      c.moveTo(775, 285);
+      c.lineTo(975, 285);
+      c.quadraticCurveTo(1020, 285, 1040, 335);
+      c.lineTo(1078, 420);
+      c.quadraticCurveTo(1095, 450, 1095, 488);
+      c.lineTo(1095, 565);
+      c.lineTo(775, 565);
+      c.closePath();
+      c.fill();
+      // Wheels
+      [245, 400, 645, 945].forEach(wx => {
+        c.beginPath();
+        c.arc(wx, 575, 70, 0, Math.PI * 2);
+        c.fill();
+      });
+    } else if (scene === 'house') {
+      // 4 big framed house windows
+      const wins = [
+        { x: 235, y: 235, w: 270, h: 175 },
+        { x: 695, y: 235, w: 270, h: 175 },
+        { x: 235, y: 475, w: 270, h: 175 },
+        { x: 695, y: 475, w: 270, h: 175 }
+      ];
+      wins.forEach(w => {
+        roundedRectPath(c, w.x - 14, w.y - 14, w.w + 28, w.h + 28, 16);
+        c.fill();
+      });
+    }
+  }
+
+  /**
+   * Builds thick, unmistakable cartoon mud on dirtCanvas, clips strictly to maskCanvas,
+   * and populates the 20px-grid dirtPoints tracking array.
+   */
+  function generateDirtForScene(scene) {
+    // 1. Reset maskCanvas and draw cleanable silhouette
+    maskCtx.globalCompositeOperation = 'source-over';
+    maskCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    drawCleanableMask(maskCtx, scene);
+
+    // 2. Reset dirtCanvas and paint THICK, OBVIOUS, HIGH-CONTRAST mud & grime
+    dirtCtx.globalCompositeOperation = 'source-over';
+    dirtCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Base grimy film so the clean object is clearly covered
+    dirtCtx.fillStyle = 'rgba(118, 86, 48, 0.88)';
+    dirtCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Dusty olive-brown and muddy tan patches for rich contrast
+    const patchColors = ['#8C6D46', '#4A2E14', '#7D522D', '#6B4226'];
+    for (let i = 0; i < 65; i++) {
+      const px = 100 + Math.random() * 1000;
+      const py = 180 + Math.random() * 500;
+      const rx = 45 + Math.random() * 80;
+      const ry = 30 + Math.random() * 60;
+      dirtCtx.fillStyle = patchColors[i % patchColors.length];
+      dirtCtx.globalAlpha = 0.72 + Math.random() * 0.24;
+      dirtCtx.beginPath();
+      dirtCtx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+      dirtCtx.fill();
+    }
+
+    // Big chunky brown mud splats with irregular blobs, droplets, and vertical drips
+    const splatColors = ['#6B4226', '#543219', '#7D522D'];
+    for (let i = 0; i < 85; i++) {
+      const sx = 120 + Math.random() * 960;
+      const sy = 190 + Math.random() * 480;
+      const r = 24 + Math.random() * 48;
+      const col = splatColors[i % splatColors.length];
+      dirtCtx.fillStyle = col;
+      dirtCtx.globalAlpha = 0.92;
+
+      // Irregular multi-lobe cartoon blob
+      dirtCtx.beginPath();
+      dirtCtx.arc(sx, sy, r, 0, Math.PI * 2);
+      dirtCtx.arc(sx + r * 0.55, sy - r * 0.25, r * 0.65, 0, Math.PI * 2);
+      dirtCtx.arc(sx - r * 0.5, sy + r * 0.3, r * 0.6, 0, Math.PI * 2);
+      dirtCtx.fill();
+
+      // Vertical mud drip
+      if (i % 2 === 0) {
+        const dripLen = 28 + Math.random() * 68;
+        const dripW = 7 + Math.random() * 9;
+        dirtCtx.beginPath();
+        dirtCtx.moveTo(sx - dripW / 2, sy);
+        dirtCtx.lineTo(sx + dripW / 2, sy);
+        dirtCtx.lineTo(sx + dripW / 3, sy + dripLen);
+        dirtCtx.arc(sx, sy + dripLen, dripW * 0.65, 0, Math.PI * 2);
+        dirtCtx.fill();
+      }
+
+      // Smaller splatter droplets
+      for (let d = 0; d < 3; d++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = r + 10 + Math.random() * 24;
+        dirtCtx.beginPath();
+        dirtCtx.arc(sx + Math.cos(ang) * dist, sy + Math.sin(ang) * dist, 5 + Math.random() * 8, 0, Math.PI * 2);
+        dirtCtx.fill();
+      }
+    }
+
+    dirtCtx.globalAlpha = 1;
+
+    // 3. Clip dirtCanvas strictly to the cleanable silhouette
+    dirtCtx.globalCompositeOperation = 'destination-in';
+    dirtCtx.drawImage(maskCanvas, 0, 0);
+    // IMMEDIATELY reset composite operation!
+    dirtCtx.globalCompositeOperation = 'source-over';
+
+    // 4. Build 20px-grid dirtPoints tracking array from maskCanvas
+    const maskImg = maskCtx.getImageData(0, 0, LOGICAL_W, LOGICAL_H).data;
+    dirtPoints = [];
+    for (let y = 0; y < LOGICAL_H; y += 20) {
+      for (let x = 0; x < LOGICAL_W; x += 20) {
+        const alpha = maskImg[(y * LOGICAL_W + x) * 4 + 3];
+        if (alpha > 128) {
+          dirtPoints.push({ x, y, clean: false });
+        }
+      }
+    }
+    totalDirtPoints = dirtPoints.length;
+    cleanedCount = 0;
+    autoRinseAlpha = 1;
+  }
+
+  /* ==========================================================================
+     4. BRIGHT CARTOON BACKGROUNDS & FOUR SPOTLESS SCENES
+     ========================================================================== */
+  function drawCloud(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.arc(32, -12, 38, 0, Math.PI * 2);
+    ctx.arc(70, -4, 32, 0, Math.PI * 2);
+    ctx.arc(35, 14, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTree(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = '#92400E';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 4;
+    ctx.fillRect(-15, 0, 30, 82);
+    ctx.strokeRect(-15, 0, 30, 82);
+
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.arc(0, -22, 48, 0, Math.PI * 2);
+    ctx.arc(-36, 4, 36, 0, Math.PI * 2);
+    ctx.arc(36, 4, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWheel(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#E2E8F0';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBackground(scene, t) {
+    // Blue sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    sky.addColorStop(0, '#38BDF8');
+    sky.addColorStop(0.62, '#BAE6FD');
+    sky.addColorStop(1, '#E0F2FE');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Smiling Sun
+    const sunX = 140, sunY = 145;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.rotate(t * 0.16);
+    ctx.fillStyle = '#FDE047';
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(-8, -56);
+      ctx.lineTo(0, -78);
+      ctx.lineTo(8, -56);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Sun smile
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.arc(sunX - 13, sunY - 8, 4, 0, Math.PI * 2);
+    ctx.arc(sunX + 13, sunY - 8, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sunX, sunY + 2, 16, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    // Fluffy drifting clouds
+    const drift = (t * 14) % (LOGICAL_W + 300);
+    drawCloud((260 + drift) % (LOGICAL_W + 280) - 140, 125, 1.05);
+    drawCloud((760 + drift * 0.7) % (LOGICAL_W + 280) - 140, 100, 0.9);
+    drawCloud((1040 + drift * 0.5) % (LOGICAL_W + 280) - 140, 165, 0.8);
+
+    // Rolling green hills
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.moveTo(0, 505);
+    ctx.quadraticCurveTo(300, 440, 600, 495);
+    ctx.quadraticCurveTo(900, 545, 1200, 480);
+    ctx.lineTo(1200, LOGICAL_H);
+    ctx.lineTo(0, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+
+    if (scene === 'house') {
+      // Garden grass & path
+      ctx.fillStyle = '#22C55E';
+      ctx.fillRect(0, 610, LOGICAL_W, 190);
+      ctx.fillStyle = '#E2E8F0';
+      ctx.beginPath();
+      ctx.moveTo(540, 680);
+      ctx.lineTo(660, 680);
+      ctx.lineTo(740, 800);
+      ctx.lineTo(460, 800);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      drawTree(95, 430, 0.95);
+      drawTree(1105, 425, 1.05);
+      // Road
+      ctx.fillStyle = '#64748B';
+      ctx.fillRect(0, 575, LOGICAL_W, 225);
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(0, 570, LOGICAL_W, 12);
+      ctx.fillStyle = '#FDE047';
+      for (let x = 40; x < LOGICAL_W; x += 150) {
+        ctx.fillRect(x, 675, 85, 14);
+      }
+    }
+  }
+
+  function drawSubject(scene, t) {
+    ctx.save();
+    if (isCelebrating && scene !== 'house') {
+      ctx.translate(0, -Math.abs(Math.sin(t * 7)) * 18);
+    }
+
+    if (scene === 'car') {
+      // Shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(600, 650, 405, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chunky bright red cartoon car body
+      ctx.fillStyle = '#EF4444';
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(310, 390);
+      ctx.quadraticCurveTo(360, 235, 495, 230);
+      ctx.lineTo(705, 230);
+      ctx.quadraticCurveTo(835, 235, 885, 390);
+      ctx.lineTo(975, 405);
+      ctx.quadraticCurveTo(1020, 415, 1020, 470);
+      ctx.lineTo(1020, 545);
+      ctx.quadraticCurveTo(1020, 575, 980, 575);
+      ctx.lineTo(220, 575);
+      ctx.quadraticCurveTo(180, 575, 180, 545);
+      ctx.lineTo(180, 470);
+      ctx.quadraticCurveTo(180, 415, 225, 405);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Roof shine
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      roundedRectPath(ctx, 465, 244, 250, 18, 9);
+      ctx.fill();
+
+      // Sky-blue windows
+      ctx.fillStyle = '#BAE6FD';
+      ctx.beginPath();
+      ctx.moveTo(355, 390);
+      ctx.quadraticCurveTo(395, 262, 498, 258);
+      ctx.lineTo(585, 258);
+      ctx.lineTo(585, 390);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(615, 258);
+      ctx.lineTo(702, 258);
+      ctx.quadraticCurveTo(800, 262, 845, 390);
+      ctx.lineTo(615, 390);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Shiny chrome bumpers
+      ctx.fillStyle = '#E2E8F0';
+      roundedRectPath(ctx, 165, 515, 70, 32, 12);
+      ctx.fill();
+      ctx.stroke();
+      roundedRectPath(ctx, 965, 515, 70, 32, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Friendly headlights & smiling grille
+      ctx.fillStyle = isCelebrating && Math.sin(t * 14) > 0 ? '#FEF08A' : '#FDE047';
+      roundedRectPath(ctx, 955, 430, 52, 42, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FB923C';
+      roundedRectPath(ctx, 190, 438, 40, 36, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute smiling chrome grille on front
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(975, 492, 22, 0.1 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      // Door handle
+      ctx.fillStyle = '#E2E8F0';
+      roundedRectPath(ctx, 630, 422, 50, 16, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chunky wheels
+      drawWheel(365, 575, 80);
+      drawWheel(835, 575, 80);
+
+    } else if (scene === 'bus') {
+      // Shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(600, 650, 445, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cheerful yellow & red cartoon bus
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 7;
+      roundedRectPath(ctx, 160, 210, 880, 370, 52);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright red racing stripe
+      ctx.fillStyle = '#EF4444';
+      ctx.fillRect(164, 420, 872, 46);
+      ctx.strokeRect(164, 420, 872, 46);
+
+      // Big clear windows with cute cartoon seats & driver silhouette
+      for (let i = 0; i < 4; i++) {
+        const wx = 205 + i * 165;
+        ctx.fillStyle = '#BAE6FD';
+        roundedRectPath(ctx, wx, 255, 138, 135, 18);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cute seat backs inside
+        ctx.fillStyle = '#FB923C';
+        roundedRectPath(ctx, wx + 22, 338, 42, 48, 10);
+        ctx.fill();
+        roundedRectPath(ctx, wx + 76, 338, 42, 48, 10);
+        ctx.fill();
+      }
+
+      // Front driver window
+      ctx.fillStyle = '#BAE6FD';
+      roundedRectPath(ctx, 865, 255, 145, 145, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Friendly driver silhouette
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.arc(928, 325, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(928, 378, 30, 26, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Headlight & smiling front
+      ctx.fillStyle = isCelebrating && Math.sin(t * 14) > 0 ? '#FEF08A' : '#FDE047';
+      ctx.beginPath();
+      ctx.arc(1015, 515, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wheels
+      drawWheel(340, 580, 72);
+      drawWheel(845, 580, 72);
+
+    } else if (scene === 'lorry') {
+      // Shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(600, 645, 490, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big bright orange/white cargo trailer
+      ctx.fillStyle = '#FB923C';
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 7;
+      roundedRectPath(ctx, 115, 215, 650, 345, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      // White center panel on trailer
+      ctx.fillStyle = '#FFFFFF';
+      roundedRectPath(ctx, 145, 248, 590, 275, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cheerful cartoon rainbow & star emblem revealed as mud washes away!
+      const rx = 440, ry = 465;
+      ['#EF4444', '#FACC15', '#22C55E', '#38BDF8', '#A855F7'].forEach((col, i) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 165 - i * 18, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 5;
+      drawStarPath(ctx, rx, 365, 5, 48, 22);
+      ctx.fill();
+      ctx.stroke();
+
+      // Friendly blue cab
+      ctx.fillStyle = '#2563EB';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(775, 285);
+      ctx.lineTo(975, 285);
+      ctx.quadraticCurveTo(1020, 285, 1040, 335);
+      ctx.lineTo(1078, 420);
+      ctx.quadraticCurveTo(1095, 450, 1095, 488);
+      ctx.lineTo(1095, 565);
+      ctx.lineTo(775, 565);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cab window
+      ctx.fillStyle = '#BAE6FD';
+      ctx.beginPath();
+      ctx.moveTo(810, 315);
+      ctx.lineTo(965, 315);
+      ctx.quadraticCurveTo(995, 315, 1010, 355);
+      ctx.lineTo(1032, 412);
+      ctx.lineTo(810, 412);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Headlight
+      ctx.fillStyle = isCelebrating && Math.sin(t * 14) > 0 ? '#FEF08A' : '#FDE047';
+      roundedRectPath(ctx, 1040, 475, 45, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Big wheels
+      drawWheel(245, 575, 68);
+      drawWheel(400, 575, 68);
+      drawWheel(645, 575, 68);
+      drawWheel(945, 575, 68);
+
+    } else if (scene === 'house') {
+      // Chimney
+      ctx.fillStyle = '#B45309';
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 6;
+      ctx.fillRect(830, 60, 72, 130);
+      ctx.strokeRect(830, 60, 72, 130);
+
+      // Cozy cream house facade
+      ctx.fillStyle = '#FEF3C7';
+      ctx.fillRect(150, 180, 900, 520);
+      ctx.strokeRect(150, 180, 900, 520);
+
+      // Pitched red roof
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.moveTo(95, 195);
+      ctx.lineTo(600, 35);
+      ctx.lineTo(1105, 195);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front door
+      ctx.fillStyle = '#2563EB';
+      roundedRectPath(ctx, 540, 485, 120, 215, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(636, 595, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4 Large Framed Windows with charming details inside!
+      const wins = [
+        { x: 235, y: 235, w: 270, h: 175, type: 'cat' },
+        { x: 695, y: 235, w: 270, h: 175, type: 'sunflower' },
+        { x: 235, y: 475, w: 270, h: 175, type: 'curtains' },
+        { x: 695, y: 475, w: 270, h: 175, type: 'lamp' }
+      ];
+
+      wins.forEach(w => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 6;
+        roundedRectPath(ctx, w.x - 14, w.y - 14, w.w + 28, w.h + 28, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = w.type === 'lamp' ? '#FEF08A' : '#7DD3FC';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+
+        if (w.type === 'cat') {
+          // Waving ginger cat
+          const cx = w.x + 135, cy = w.y + 125;
+          ctx.fillStyle = '#FB923C';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 20, 38, 32, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy - 16, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx - 25, cy - 32); ctx.lineTo(cx - 16, cy - 56); ctx.lineTo(cx - 5, cy - 42);
+          ctx.moveTo(cx + 25, cy - 32); ctx.lineTo(cx + 16, cy - 56); ctx.lineTo(cx + 5, cy - 42);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#1E293B';
+          ctx.beginPath();
+          ctx.arc(cx - 10, cy - 20, 4, 0, Math.PI * 2);
+          ctx.arc(cx + 10, cy - 20, 4, 0, Math.PI * 2);
+          ctx.fill();
+          const wave = isCelebrating ? Math.sin(t * 12) * 16 : Math.sin(t * 3) * 5;
+          ctx.fillStyle = '#FB923C';
+          ctx.beginPath();
+          ctx.ellipse(cx + 42, cy - 6 + wave, 12, 18, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (w.type === 'sunflower') {
+          // Blooming potted sunflower
+          const px = w.x + 135, py = w.y + 148;
+          ctx.fillStyle = '#EA580C';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(px - 26, py - 18); ctx.lineTo(px + 26, py - 18);
+          ctx.lineTo(px + 18, py + 24); ctx.lineTo(px - 18, py + 24);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#16A34A';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 18); ctx.lineTo(px, py - 76);
+          ctx.stroke();
+          ctx.strokeStyle = '#1E293B';
+          ctx.lineWidth = 3.5;
+          ctx.fillStyle = '#FACC15';
+          for (let p = 0; p < 10; p++) {
+            const ang = (p / 10) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(px + Math.cos(ang) * 24, py - 84 + Math.sin(ang) * 24, 10, 16, ang, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#78350F';
+          ctx.beginPath();
+          ctx.arc(px, py - 84, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (w.type === 'curtains') {
+          // Cozy polka-dot pink curtains
+          ctx.fillStyle = '#F472B6';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + 76, w.y);
+          ctx.quadraticCurveTo(w.x + 54, w.y + 88, w.x, w.y + 135);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(w.x + w.w, w.y); ctx.lineTo(w.x + w.w - 76, w.y);
+          ctx.quadraticCurveTo(w.x + w.w - 54, w.y + 88, w.x + w.w, w.y + 135);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          [[24, 28], [46, 52], [20, 78], [w.w - 24, 28], [w.w - 46, 52], [w.w - 20, 78]].forEach(([dx, dy]) => {
+            ctx.beginPath();
+            ctx.arc(w.x + dx, w.y + dy, 6, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (w.type === 'lamp') {
+          // Warm glowing table lamp
+          const lx = w.x + 135, ly = w.y + 148;
+          const glow = ctx.createRadialGradient(lx, ly - 65, 10, lx, ly - 65, 95);
+          glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+          glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(lx, ly - 65, 95, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0284C7';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(lx, ly + 12, 26, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillRect(lx - 7, ly - 44, 14, 52);
+          ctx.strokeRect(lx - 7, ly - 44, 14, 52);
+
+          ctx.fillStyle = '#FACC15';
+          ctx.beginPath();
+          ctx.moveTo(lx - 42, ly - 40);
+          ctx.lineTo(lx + 42, ly - 40);
+          ctx.lineTo(lx + 26, ly - 98);
+          ctx.lineTo(lx - 26, ly - 98);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Window crossbars
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(w.x + w.w / 2, w.y); ctx.lineTo(w.x + w.w / 2, w.y + w.h);
+        ctx.moveTo(w.x, w.y + w.h / 2); ctx.lineTo(w.x + w.w, w.y + w.h / 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      });
+    }
+
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     5. SPRAYING, DIRT ERASURE & 20px-GRID PROGRESS TRACKING
+     ========================================================================== */
+  function eraseDirtAt(lx, ly, radius = 68) {
+    // 1. Erase on dirtCanvas with soft radial gradient brush
+    dirtCtx.save();
+    dirtCtx.globalCompositeOperation = 'destination-out';
+    const grad = dirtCtx.createRadialGradient(lx, ly, radius * 0.65, lx, ly, radius);
+    grad.addColorStop(0, 'rgba(0,0,0,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    dirtCtx.fillStyle = grad;
+    dirtCtx.beginPath();
+    dirtCtx.arc(lx, ly, radius, 0, Math.PI * 2);
+    dirtCtx.fill();
+    dirtCtx.restore();
+
+    // 2. Mark dirtPoints within radius 58px as clean
+    const rSq = 58 * 58;
+    for (let i = 0; i < dirtPoints.length; i++) {
+      const pt = dirtPoints[i];
+      if (!pt.clean) {
+        const dx = pt.x - lx;
+        const dy = pt.y - ly;
+        if (dx * dx + dy * dy <= rSq) {
+          pt.clean = true;
+          cleanedCount++;
+        }
+      }
+    }
+
+    // 3. Check 86% clean threshold
+    if (!autoRinseActive && !isCelebrating && totalDirtPoints > 0 && cleanedCount / totalDirtPoints >= 0.86) {
+      startAutoRinse();
+    }
+  }
+
+  function sprayLine(x0, y0, x1, y1, radius = 68) {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(1, Math.ceil(dist / 18));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      eraseDirtAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, radius);
+    }
+
+    // Bouncing water droplets
+    for (let i = 0; i < 5; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 3 + Math.random() * 6.5;
+      droplets.push({
+        x: x1 + (Math.random() - 0.5) * 26,
+        y: y1 + (Math.random() - 0.5) * 26,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 2.5,
+        r: 4 + Math.random() * 6,
+        life: 1
+      });
+    }
+
+    // Bubbly white cartoon soap foam
+    if (Math.random() < 0.55) {
+      foamBubbles.push({
+        x: x1 + (Math.random() - 0.5) * 54,
+        y: y1 + (Math.random() - 0.5) * 54,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -1.1 - Math.random() * 1.4,
+        r: 12 + Math.random() * 18,
+        life: 1
+      });
+    }
+
+    // Sparkles on freshly washed areas
+    if (Math.random() < 0.28) {
+      sparkles.push({
+        x: x1 + (Math.random() - 0.5) * 80,
+        y: y1 + (Math.random() - 0.5) * 80,
+        size: 12 + Math.random() * 14,
+        life: 1
+      });
+    }
+  }
+
+  function startAutoRinse() {
+    autoRinseActive = true;
+    autoRinseAlpha = 1;
+    autoSweep = null;
+    isSpraying = false;
+    SoundEngine.setSpraying(false);
+    SoundEngine.playRinseChime();
+  }
+
+  /* ==========================================================================
+     6. SWITCH / TAP AUTOMATED CURVED JET-WASH ARC
+     ========================================================================== */
+  function findDirtiestCluster() {
+    const remaining = dirtPoints.filter(p => !p.clean);
+    if (remaining.length === 0) return { x: LOGICAL_W * 0.5, y: LOGICAL_H * 0.5 };
+    // Pick a random uncleaned point so each sweep targets an active dirty cluster
+    return remaining[Math.floor(Math.random() * remaining.length)];
+  }
+
+  function triggerSwitchBlast() {
+    SoundEngine.unlock();
+    if (isCelebrating) {
+      if (celebrationButtonsUnlocked) cycleNextScene();
+      return;
+    }
+    if (autoRinseActive || autoSweep) return;
+
+    const target = findDirtiestCluster();
+    const spanX = 210;
+    const spanY = 95;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+
+    autoSweep = {
+      startTime: performance.now(),
+      duration: 1050,
+      p0: { x: Math.max(130, Math.min(1070, target.x - spanX * dir)), y: Math.max(180, Math.min(640, target.y + 45)) },
+      p1: { x: target.x, y: Math.max(160, target.y - spanY) },
+      p2: { x: Math.max(130, Math.min(1070, target.x + spanX * dir)), y: Math.max(180, Math.min(640, target.y + 45)) }
+    };
+    lastSprayX = autoSweep.p0.x;
+    lastSprayY = autoSweep.p0.y;
+  }
+
+  /* ==========================================================================
+     7. HUGE VISUAL CELEBRATION REWARD (TROPHY, RAINBOW, SUNBURST, FIREWORKS)
+     ========================================================================== */
+  function startCelebration() {
+    isCelebrating = true;
+    autoRinseActive = false;
+    autoRinseAlpha = 0;
+    celebrationStartTime = performance.now();
+    celebrationButtonsUnlocked = false;
+    trophyBounceOffset = 0;
+    trophyBounceVel = 0;
+    lastRocketTime = celebrationStartTime;
+
+    dirtCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    SoundEngine.setSpraying(false);
+    SoundEngine.playCelebration(currentScene);
+
+    washAgainBtn.classList.add('locked');
+    nextSceneBtn.classList.add('locked');
+    celebrationOverlay.classList.add('show');
+    switchSprayWrap.classList.remove('visible');
+
+    setTimeout(() => {
+      if (isCelebrating) {
+        celebrationButtonsUnlocked = true;
+        washAgainBtn.classList.remove('locked');
+        nextSceneBtn.classList.remove('locked');
+      }
+    }, 1400);
+
+    // Oversized fluttering colorful confetti (circles, stars, ribbons)
+    const colors = ['#EF4444', '#FACC15', '#22C55E', '#38BDF8', '#A855F7', '#F472B6', '#FB923C'];
+    const shapes = ['circle', 'star', 'ribbon'];
+    for (let i = 0; i < 120; i++) {
+      confetti.push({
+        x: Math.random() * LOGICAL_W,
+        y: -30 - Math.random() * 420,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2.2 + Math.random() * 3.8,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2,
+        size: 14 + Math.random() * 14,
+        shape: shapes[i % shapes.length],
+        color: colors[i % colors.length]
+      });
+    }
+
+    // Launch initial volley of multi-stage rockets
+    for (let r = 0; r < 5; r++) {
+      setTimeout(() => { if (isCelebrating) spawnRocket(); }, r * 300);
+    }
+
+    // Glossy floating poppable balloons
+    for (let i = 0; i < 10; i++) {
+      balloons.push({
+        x: 110 + Math.random() * 980,
+        y: LOGICAL_H + 60 + Math.random() * 340,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: -1.4 - Math.random() * 1.1,
+        r: 36 + Math.random() * 14,
+        color: colors[i % colors.length],
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Iridescent poppable celebration bubbles
+    for (let i = 0; i < 16; i++) {
+      celebBubbles.push({
+        x: 120 + Math.random() * 960,
+        y: LOGICAL_H + 40 + Math.random() * 300,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -1.3 - Math.random() * 1.4,
+        r: 28 + Math.random() * 20
+      });
+    }
+  }
+
+  function spawnRocket(targetX, targetY) {
+    const colors = ['#FACC15', '#38BDF8', '#F472B6', '#4ADE80', '#FB923C', '#C084FC'];
+    const tx = targetX ?? (160 + Math.random() * 880);
+    const ty = targetY ?? (100 + Math.random() * 220);
+    rockets.push({
+      x: tx + (Math.random() - 0.5) * 140,
+      y: LOGICAL_H + 20,
+      tx, ty,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      trail: []
+    });
+  }
+
+  function spawnFirework(x, y, forcedColor) {
+    const colors = ['#FACC15', '#38BDF8', '#F472B6', '#4ADE80', '#FB923C', '#A855F7'];
+    const color = forcedColor || colors[Math.floor(Math.random() * colors.length)];
+    const count = 26;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      const spd = (i % 2 === 0 ? 6.8 : 3.8) + Math.random() * 1.5;
+      fireworks.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: i % 4 === 0 ? '#FFFFFF' : color,
+        size: 7.5,
+        isStar: i % 2 === 0,
+        life: 1
+      });
+    }
+    SoundEngine.playFireworkBurst();
+  }
+
+  function drawRainbow(alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    const bands = ['#EF4444', '#FB923C', '#FACC15', '#22C55E', '#38BDF8', '#818CF8', '#C084FC'];
+    bands.forEach((col, i) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 24;
+      ctx.beginPath();
+      ctx.arc(LOGICAL_W * 0.5, 560, 510 - i * 22, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawSunburst(t, alpha) {
+    ctx.save();
+    ctx.translate(LOGICAL_W * 0.5, 415);
+    ctx.rotate(t * 0.35);
+    ctx.globalAlpha = alpha * 0.32;
+    for (let i = 0; i < 16; i++) {
+      ctx.rotate((Math.PI * 2) / 16);
+      const grad = ctx.createLinearGradient(0, 0, 0, -760);
+      grad.addColorStop(0, '#FEF08A');
+      grad.addColorStop(0.55, '#FACC15');
+      grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-48, -760);
+      ctx.lineTo(48, -760);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawGoldenTrophy(t, now) {
+    const elapsed = (now - celebrationStartTime) / 1000;
+    let popScale = 1;
+    if (elapsed < 0.85) {
+      const p = elapsed / 0.85;
+      popScale = 1 - Math.pow(2, -10 * p) * Math.cos((p * 10 - 0.75) * ((2 * Math.PI) / 3));
+    }
+    const idleFloat = Math.sin(t * 3.2) * 9;
+    const scale = Math.max(0.01, popScale + Math.abs(trophyBounceOffset) * 0.004);
+
+    ctx.save();
+    ctx.translate(LOGICAL_W * 0.5, 420 + idleFloat + trophyBounceOffset);
+    ctx.scale(scale, scale);
+
+    // Warm golden glow
+    const glow = ctx.createRadialGradient(0, -20, 20, 0, -20, 240);
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.8)');
+    glow.addColorStop(0.6, 'rgba(250, 204, 21, 0.25)');
+    glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -20, 240, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Sweeping handles
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.moveTo(-98, -120);
+    ctx.bezierCurveTo(-200, -125, -200, 15, -80, 22);
+    ctx.moveTo(98, -120);
+    ctx.bezierCurveTo(200, -125, 200, 15, 80, 22);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    // Pedestal
+    ctx.fillStyle = '#78350F';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 7;
+    roundedRectPath(ctx, -108, 138, 216, 52, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#92400E';
+    roundedRectPath(ctx, -86, 104, 172, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FDE047';
+    ctx.lineWidth = 4;
+    roundedRectPath(ctx, -62, 148, 124, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stem
+    const stemGrad = ctx.createLinearGradient(-40, 0, 40, 0);
+    stemGrad.addColorStop(0, '#D97706');
+    stemGrad.addColorStop(0.45, '#FEF08A');
+    stemGrad.addColorStop(1, '#B45309');
+    ctx.fillStyle = stemGrad;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(-28, 52);
+    ctx.lineTo(28, 52);
+    ctx.lineTo(46, 106);
+    ctx.lineTo(-46, 106);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gleaming gold cup + animated diagonal sheen
+    const cupGrad = ctx.createLinearGradient(-120, -155, 120, 65);
+    cupGrad.addColorStop(0, '#FEF08A');
+    cupGrad.addColorStop(0.35, '#FACC15');
+    cupGrad.addColorStop(0.75, '#EAB308');
+    cupGrad.addColorStop(1, '#CA8A04');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-120, -155);
+    ctx.lineTo(120, -155);
+    ctx.bezierCurveTo(120, -15, 80, 64, 0, 64);
+    ctx.bezierCurveTo(-80, 64, -120, -15, -120, -155);
+    ctx.closePath();
+    ctx.fillStyle = cupGrad;
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    const sheenX = ((t * 230) % 480) - 240;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+    ctx.beginPath();
+    ctx.moveTo(sheenX - 30, -175);
+    ctx.lineTo(sheenX + 20, -175);
+    ctx.lineTo(sheenX - 54, 88);
+    ctx.lineTo(sheenX - 104, 88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.restore();
+
+    // Cup rim
+    ctx.fillStyle = '#FEF08A';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 7;
+    roundedRectPath(ctx, -130, -170, 260, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Embossed star
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#B45309';
+    ctx.lineWidth = 5;
+    drawStarPath(ctx, 0, -48, 5, 48, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function bounceTrophy(now) {
+    if (now - lastTrophyBounce < 300) return;
+    lastTrophyBounce = now;
+    trophyBounceVel = -18;
+    SoundEngine.playTrophyArpeggio();
+    spawnRocket(280 + Math.random() * 160, 120 + Math.random() * 90);
+    spawnRocket(760 + Math.random() * 160, 120 + Math.random() * 90);
+    for (let i = 0; i < 14; i++) {
+      sparkles.push({
+        x: LOGICAL_W * 0.5 + (Math.random() - 0.5) * 280,
+        y: 410 + (Math.random() - 0.5) * 260,
+        size: 18 + Math.random() * 14,
+        life: 1
+      });
+    }
+  }
+
+  function popCelebrationItemsAt(lx, ly) {
+    for (let i = balloons.length - 1; i >= 0; i--) {
+      const b = balloons[i];
+      if (Math.hypot(b.x - lx, b.y - ly) <= b.r + 28) {
+        SoundEngine.playMarimbaPop();
+        for (let s = 0; s < 6; s++) {
+          sparkles.push({ x: b.x + (Math.random() - 0.5) * 48, y: b.y + (Math.random() - 0.5) * 48, size: 16, life: 1 });
+        }
+        balloons.splice(i, 1);
+      }
+    }
+    for (let i = celebBubbles.length - 1; i >= 0; i--) {
+      const b = celebBubbles[i];
+      if (Math.hypot(b.x - lx, b.y - ly) <= b.r + 28) {
+        SoundEngine.playMarimbaPop();
+        for (let s = 0; s < 4; s++) {
+          sparkles.push({ x: b.x + (Math.random() - 0.5) * 34, y: b.y + (Math.random() - 0.5) * 34, size: 14, life: 1 });
+        }
+        celebBubbles.splice(i, 1);
+      }
+    }
+  }
+
+  /* ==========================================================================
+     8. CARTOON JET-WASH WAND / NOZZLE & PRESSURIZED WATER STREAM
+     ========================================================================== */
+  function drawJetWashWand(activeSpray) {
+    const baseX = LOGICAL_W - 110;
+    const baseY = LOGICAL_H + 20;
+    const targetAng = Math.atan2(smoothPointerY - baseY, smoothPointerX - baseX);
+    nozzleAngle += (targetAng - nozzleAngle) * 0.24;
+
+    const wandLen = 155;
+    const tipX = baseX + Math.cos(nozzleAngle) * wandLen;
+    const tipY = baseY + Math.sin(nozzleAngle) * wandLen;
+
+    if (activeSpray) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 34;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(smoothPointerX, smoothPointerY);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(smoothPointerX, smoothPointerY);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+      ctx.beginPath();
+      ctx.arc(smoothPointerX, smoothPointerY, 38 + Math.sin(performance.now() * 0.03) * 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(baseX, baseY);
+    ctx.rotate(nozzleAngle + Math.PI / 2);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 6;
+    roundedRectPath(ctx, -12, -wandLen, 24, wandLen, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FACC15';
+    roundedRectPath(ctx, -19, -wandLen - 16, 38, 34, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0284C7';
+    roundedRectPath(ctx, -24, -64, 48, 68, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     9. SCENE MANAGEMENT & ACCESSIBLE MODE CONTROLS
+     ========================================================================== */
+  function loadScene(sceneName) {
+    currentScene = sceneName;
+    isCelebrating = false;
+    autoRinseActive = false;
+    autoSweep = null;
+    isSpraying = false;
+    SoundEngine.setSpraying(false);
+
+    celebrationOverlay.classList.remove('show');
+    confetti.length = 0;
+    fireworks.length = 0;
+    rockets.length = 0;
+    balloons.length = 0;
+    celebBubbles.length = 0;
+    droplets.length = 0;
+    foamBubbles.length = 0;
+    sparkles.length = 0;
+
+    sceneButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scene === sceneName);
+    });
+
+    if (controlMode === 'switch') {
+      switchSprayWrap.classList.add('visible');
+    }
+
+    generateDirtForScene(sceneName);
+  }
+
+  function cycleNextScene() {
+    const idx = SCENES.indexOf(currentScene);
+    SoundEngine.playClick();
+    loadScene(SCENES[(idx + 1) % SCENES.length]);
+  }
+
+  function updateModeUI() {
+    modeBtn.classList.remove('mode-touch', 'mode-gaze', 'mode-switch');
+    if (controlMode === 'touch') {
+      modeBtn.classList.add('mode-touch');
+      modeLabel.textContent = 'TOUCH';
+      modeIcon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11V4a2 2 0 1 1 4 0v7"/><path d="M16 9a2 2 0 1 1 4 0v5a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.5 13.5a1.8 1.8 0 0 1 2.7-2.3L9 13V6a2 2 0 1 1 3 0"/></svg>`;
+      switchSprayWrap.classList.remove('visible');
+      cancelDwell();
+    } else if (controlMode === 'gaze') {
+      modeBtn.classList.add('mode-gaze');
+      modeLabel.textContent = 'GAZE';
+      modeIcon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      switchSprayWrap.classList.remove('visible');
+    } else {
+      modeBtn.classList.add('mode-switch');
+      modeLabel.textContent = 'SWITCH';
+      modeIcon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="13" width="18" height="7" rx="3"/><path d="M7 13V9a5 5 0 0 1 10 0v4"/></svg>`;
+      if (!isCelebrating) switchSprayWrap.classList.add('visible');
+      cancelDwell();
+    }
+  }
+
+  function updateSoundUI() {
+    soundBtn.classList.toggle('muted', !soundEnabled);
+    soundIcon.innerHTML = soundEnabled
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+  }
+
+  let isTheatreFallback = false;
+
+  function getNativeFullscreenElement() {
+    return document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement ||
+      null;
+  }
+
+  function isFullscreenActive() {
+    return Boolean(getNativeFullscreenElement()) || isTheatreFallback;
+  }
+
+  function updateFullscreenUI() {
+    const active = isFullscreenActive();
+    fullscreenBtn.classList.toggle('fs-active', active);
+    fullscreenLabel.textContent = active ? 'EXIT' : 'FULL';
+    const label = active ? 'Exit full screen' : 'Enter full screen';
+    fullscreenBtn.setAttribute('aria-label', label);
+    fullscreenBtn.setAttribute('title', label);
+    fullscreenIcon.innerHTML = active
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+  }
+
+  function toggleTheatreFallback(forceState) {
+    isTheatreFallback = typeof forceState === 'boolean' ? forceState : !isTheatreFallback;
+    document.body.classList.toggle('theatre-mode', isTheatreFallback);
+    updateFullscreenUI();
+    resizeCanvas();
+  }
+
+  function toggleFullscreen() {
+    SoundEngine.unlock();
+    SoundEngine.playClick();
+
+    const nativeEl = getNativeFullscreenElement();
+    if (nativeEl) {
+      try {
+        const exitFn = document.exitFullscreen ||
+          document.webkitExitFullscreen ||
+          document.mozCancelFullScreen ||
+          document.msExitFullscreen;
+        if (exitFn) {
+          const res = exitFn.call(document);
+          if (res && typeof res.catch === 'function') {
+            res.catch(() => toggleTheatreFallback(false));
+          }
+          return;
+        }
+      } catch (e) {
+        toggleTheatreFallback(false);
+        return;
+      }
+    }
+
+    if (isTheatreFallback) {
+      toggleTheatreFallback(false);
+      return;
+    }
+
+    const root = document.documentElement;
+    const reqFn = root.requestFullscreen ||
+      root.webkitRequestFullscreen ||
+      root.mozRequestFullScreen ||
+      root.msRequestFullscreen;
+
+    if (reqFn) {
+      try {
+        const res = reqFn.call(root);
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => toggleTheatreFallback(true));
+        }
+      } catch (e) {
+        toggleTheatreFallback(true);
+      }
+    } else {
+      toggleTheatreFallback(true);
+    }
+  }
+
+  function handleFullscreenChange() {
+    if (getNativeFullscreenElement() && isTheatreFallback) {
+      isTheatreFallback = false;
+      document.body.classList.remove('theatre-mode');
+    }
+    updateFullscreenUI();
+    resizeCanvas();
+  }
+
+  /* ==========================================================================
+     10. INPUT MAPPING & 1.2s GAZE DWELL HANDLERS
+     ========================================================================== */
+  function clientToLogical(clientX, clientY) {
+    return {
+      x: (clientX - stageOffsetX) / stageScale,
+      y: (clientY - stageOffsetY) / stageScale
+    };
+  }
+
+  function startDwell(target, clientX, clientY) {
+    if (controlMode !== 'gaze') return;
+    if (target instanceof HTMLElement && target.classList.contains('locked')) return;
+    if (dwellTarget === target) return;
+    dwellTarget = target;
+    dwellStart = performance.now();
+    dwellRing.style.left = `${clientX}px`;
+    dwellRing.style.top = `${clientY}px`;
+    dwellRing.classList.add('active');
+  }
+
+  function cancelDwell() {
+    dwellTarget = null;
+    dwellRing.classList.remove('active');
+    dwellCircle.style.strokeDashoffset = DWELL_CIRCUMFERENCE;
+  }
+
+  function updateDwell(now) {
+    if (!dwellTarget || controlMode !== 'gaze') return;
+    const frac = Math.min(1, (now - dwellStart) / DWELL_DURATION);
+    dwellCircle.style.strokeDashoffset = DWELL_CIRCUMFERENCE * (1 - frac);
+    if (frac >= 1) {
+      const target = dwellTarget;
+      cancelDwell();
+      if (target === 'trophy') {
+        bounceTrophy(now);
+      } else if (target instanceof HTMLElement) {
+        target.click();
+      }
+    }
+  }
+
+  document.querySelectorAll('.dwell-target').forEach(btn => {
+    btn.addEventListener('pointerenter', e => {
+      if (controlMode === 'gaze') {
+        isSpraying = false;
+        SoundEngine.setSpraying(false);
+        startDwell(btn, e.clientX, e.clientY);
+      }
+    });
+    btn.addEventListener('pointermove', e => {
+      if (controlMode === 'gaze' && dwellTarget === btn) {
+        dwellRing.style.left = `${e.clientX}px`;
+        dwellRing.style.top = `${e.clientY}px`;
+      }
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (dwellTarget === btn) cancelDwell();
+    });
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    SoundEngine.unlock();
+    const pos = clientToLogical(e.clientX, e.clientY);
+    pointerX = pos.x;
+    pointerY = pos.y;
+
+    if (isCelebrating) {
+      if (Math.hypot(pos.x - LOGICAL_W * 0.5, pos.y - 420) < 175) {
+        bounceTrophy(performance.now());
+      }
+      popCelebrationItemsAt(pos.x, pos.y);
+      return;
+    }
+
+    if (controlMode === 'switch') {
+      triggerSwitchBlast();
+      return;
+    }
+
+    isSpraying = true;
+    lastSprayX = pos.x;
+    lastSprayY = pos.y;
+    sprayLine(pos.x, pos.y, pos.x, pos.y, 68);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    const pos = clientToLogical(e.clientX, e.clientY);
+    pointerX = pos.x;
+    pointerY = pos.y;
+
+    if (isCelebrating) {
+      popCelebrationItemsAt(pos.x, pos.y);
+      if (controlMode === 'gaze') {
+        if (Math.hypot(pos.x - LOGICAL_W * 0.5, pos.y - 420) < 175) {
+          startDwell('trophy', e.clientX, e.clientY);
+          dwellRing.style.left = `${e.clientX}px`;
+          dwellRing.style.top = `${e.clientY}px`;
+        } else if (dwellTarget === 'trophy') {
+          cancelDwell();
+        }
+      }
+      return;
+    }
+
+    if (controlMode === 'gaze') {
+      SoundEngine.unlock();
+      if (!dwellTarget && !autoRinseActive) {
+        isSpraying = true;
+        if (lastSprayX === null) {
+          lastSprayX = pos.x;
+          lastSprayY = pos.y;
+        }
+        sprayLine(lastSprayX, lastSprayY, pos.x, pos.y, 72);
+        lastSprayX = pos.x;
+        lastSprayY = pos.y;
+      }
+    } else if (controlMode === 'touch' && isSpraying) {
+      sprayLine(lastSprayX, lastSprayY, pos.x, pos.y, 68);
+      lastSprayX = pos.x;
+      lastSprayY = pos.y;
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (controlMode === 'touch') {
+      isSpraying = false;
+      lastSprayX = null;
+      lastSprayY = null;
+    }
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    if (controlMode === 'gaze') {
+      isSpraying = false;
+      lastSprayX = null;
+      lastSprayY = null;
+      if (dwellTarget === 'trophy') cancelDwell();
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+      SoundEngine.unlock();
+      if (isCelebrating) {
+        if (celebrationButtonsUnlocked) cycleNextScene();
+      } else {
+        triggerSwitchBlast();
+      }
+    }
+  });
+
+  modeBtn.addEventListener('click', () => {
+    SoundEngine.unlock();
+    SoundEngine.playClick();
+    const order = ['touch', 'gaze', 'switch'];
+    controlMode = order[(order.indexOf(controlMode) + 1) % order.length];
+    isSpraying = false;
+    SoundEngine.setSpraying(false);
+    updateModeUI();
+  });
+
+  soundBtn.addEventListener('click', () => {
+    SoundEngine.unlock();
+    soundEnabled = !soundEnabled;
+    if (!soundEnabled) SoundEngine.setSpraying(false);
+    else SoundEngine.playClick();
+    updateSoundUI();
+  });
+
+  fullscreenBtn.addEventListener('click', () => toggleFullscreen());
+
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+    document.addEventListener(evt, handleFullscreenChange);
+  });
+
+  switchSprayBtn.addEventListener('click', () => triggerSwitchBlast());
+
+  sceneButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      SoundEngine.unlock();
+      SoundEngine.playClick();
+      loadScene(btn.dataset.scene);
+    });
+  });
+
+  washAgainBtn.addEventListener('click', () => {
+    if (!celebrationButtonsUnlocked) return;
+    SoundEngine.playClick();
+    loadScene(currentScene);
+  });
+
+  nextSceneBtn.addEventListener('click', () => {
+    if (!celebrationButtonsUnlocked) return;
+    cycleNextScene();
+  });
+
+  /* ==========================================================================
+     11. VIEWPORT RESIZE & MAIN ANIMATION LOOP
+     ========================================================================== */
+  function resizeCanvas() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+
+    // Aspect-fit 1200x800 logical world smoothly into viewport
+    stageScale = Math.min(viewW / LOGICAL_W, viewH / LOGICAL_H);
+    stageOffsetX = (viewW - LOGICAL_W * stageScale) * 0.5;
+    stageOffsetY = (viewH - LOGICAL_H * stageScale) * 0.5;
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
+  function animate(now) {
+    const t = now * 0.001;
+    updateDwell(now);
+
+    // Automated Switch curved sweep
+    let activeSpray = isSpraying;
+    if (autoSweep) {
+      const p = Math.min(1, (now - autoSweep.startTime) / autoSweep.duration);
+      const inv = 1 - p;
+      const sx = inv * inv * autoSweep.p0.x + 2 * inv * p * autoSweep.p1.x + p * p * autoSweep.p2.x;
+      const sy = inv * inv * autoSweep.p0.y + 2 * inv * p * autoSweep.p1.y + p * p * autoSweep.p2.y;
+      pointerX = sx;
+      pointerY = sy;
+      sprayLine(lastSprayX, lastSprayY, sx, sy, 88);
+      lastSprayX = sx;
+      lastSprayY = sy;
+      activeSpray = true;
+      if (p >= 1) {
+        autoSweep = null;
+        lastSprayX = null;
+        lastSprayY = null;
+      }
+    }
+
+    // Smooth auto-rinse fade of the final ~14% of specks
+    if (autoRinseActive) {
+      autoRinseAlpha -= 0.045;
+      if (Math.random() < 0.65) {
+        sparkles.push({
+          x: 200 + Math.random() * 800,
+          y: 220 + Math.random() * 400,
+          size: 16 + Math.random() * 14,
+          life: 1
+        });
+      }
+      if (autoRinseAlpha <= 0) {
+        autoRinseAlpha = 0;
+        startCelebration();
+      }
+    }
+
+    smoothPointerX += (pointerX - smoothPointerX) * 0.35;
+    smoothPointerY += (pointerY - smoothPointerY) * 0.35;
+    SoundEngine.setSpraying(activeSpray && !isCelebrating && !autoRinseActive);
+
+    // --- RENDER FRAME ---
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Full-bleed sky & grass across entire viewport (never any black bars)
+    const fullBg = ctx.createLinearGradient(0, 0, 0, viewH);
+    fullBg.addColorStop(0, '#38BDF8');
+    fullBg.addColorStop(0.62, '#BAE6FD');
+    fullBg.addColorStop(0.64, '#4ADE80');
+    fullBg.addColorStop(1, '#64748B');
+    ctx.fillStyle = fullBg;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Transform into 1200 x 800 logical world
+    ctx.translate(stageOffsetX, stageOffsetY);
+    ctx.scale(stageScale, stageScale);
+
+    // 1. Bright cartoon background
+    drawBackground(currentScene, t);
+
+    // 1b. Celebration rainbow arch
+    if (isCelebrating) {
+      drawRainbow(Math.min(1, (now - celebrationStartTime) / 600));
+    }
+
+    // 2. Spotless vibrant cartoon scene
+    drawSubject(currentScene, t);
+
+    // 3. ALWAYS draw dirtCanvas directly on top with source-over
+    if (!isCelebrating && autoRinseAlpha > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = autoRinseAlpha;
+      ctx.drawImage(dirtCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    // 4. Water droplets
+    for (let i = droplets.length - 1; i >= 0; i--) {
+      const d = droplets[i];
+      d.x += d.vx;
+      d.y += d.vy;
+      d.vy += 0.38;
+      d.life -= 0.045;
+      if (d.life <= 0) { droplets.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(186, 230, 253, ${d.life})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Bubbly white cartoon soap foam
+    for (let i = foamBubbles.length - 1; i >= 0; i--) {
+      const b = foamBubbles[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      b.life -= 0.025;
+      if (b.life <= 0) { foamBubbles.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = b.life * 0.9;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. Twinkling cartoon sparkles
+    if (isCelebrating && Math.random() < 0.25) {
+      sparkles.push({ x: 180 + Math.random() * 840, y: 220 + Math.random() * 400, size: 16 + Math.random() * 14, life: 1 });
+    }
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const s = sparkles[i];
+      s.life -= 0.032;
+      if (s.life <= 0) { sparkles.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = s.life;
+      ctx.fillStyle = '#FEF08A';
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 2;
+      drawStarPath(ctx, s.x, s.y, 4, s.size, s.size * 0.35);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Celebration spectacle (Sunburst, Rockets, Balloons, Bubbles, Confetti, Fireworks, Giant Trophy)
+    if (isCelebrating) {
+      const fade = Math.min(1, (now - celebrationStartTime) / 500);
+      drawSunburst(t, fade);
+
+      if (now - lastRocketTime > 1750) {
+        lastRocketTime = now;
+        spawnRocket();
+      }
+
+      // Trophy bounce physics
+      trophyBounceOffset += trophyBounceVel;
+      trophyBounceVel += 1.5;
+      if (trophyBounceOffset > 0) {
+        trophyBounceOffset = 0;
+        trophyBounceVel = 0;
+      }
+
+      // Rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 8) r.trail.shift();
+        r.x += (r.tx - r.x) * 0.12;
+        r.y += (r.ty - r.y) * 0.12 - 5;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        r.trail.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+        if (r.y <= r.ty + 20) {
+          spawnFirework(r.x, r.y, r.color);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Floating balloons
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        const b = balloons[i];
+        b.x += b.vx + Math.sin(t * 2.2 + b.phase) * 0.7;
+        b.y += b.vy;
+        if (b.y < -90) {
+          b.y = LOGICAL_H + 90;
+          b.x = 110 + Math.random() * 980;
+        }
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, b.r);
+        ctx.quadraticCurveTo(9, b.r + 24, -5, b.r + 48);
+        ctx.stroke();
+        ctx.fillStyle = b.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.r * 0.85, b.r, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(-b.r * 0.3, -b.r * 0.32, b.r * 0.18, b.r * 0.3, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Iridescent celebration bubbles
+      for (let i = celebBubbles.length - 1; i >= 0; i--) {
+        const b = celebBubbles[i];
+        b.x += b.vx + Math.sin(t * 2 + i) * 0.5;
+        b.y += b.vy;
+        if (b.y < -60) {
+          b.y = LOGICAL_H + 60;
+          b.x = 120 + Math.random() * 960;
+        }
+        ctx.save();
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Confetti
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const c = confetti[i];
+        c.x += c.vx + Math.sin(t * 4 + i) * 0.9;
+        c.y += c.vy;
+        c.rot += c.vrot;
+        if (c.y > LOGICAL_H + 40) c.y = -30;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        if (c.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, c.size * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (c.shape === 'star') {
+          drawStarPath(ctx, 0, 0, 5, c.size * 0.65, c.size * 0.3);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-c.size * 0.75, -c.size * 0.28, c.size * 1.5, c.size * 0.56);
+        }
+        ctx.restore();
+      }
+
+      // Firework bursts
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.x += f.vx;
+        f.y += f.vy;
+        f.vy += 0.06;
+        f.life -= 0.02;
+        if (f.life <= 0) { fireworks.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = f.life;
+        ctx.fillStyle = f.color;
+        if (f.isStar) {
+          drawStarPath(ctx, f.x, f.y, 5, f.size * 1.5, f.size * 0.65);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Giant Animated Golden Trophy
+      drawGoldenTrophy(t, now);
+    }
+
+    // 8. Cartoon Jet-Wash Wand (hidden during celebration)
+    if (!isCelebrating) {
+      drawJetWashWand(activeSpray);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(animate);
+  }
+
+  /* ==========================================================================
+     12. INITIALIZE ON WINDOW LOAD
+     ========================================================================== */
+  window.onload = function() {
+    resizeCanvas();
+    updateModeUI();
+    updateSoundUI();
+    updateFullscreenUI();
+    loadScene('car');
+    requestAnimationFrame(animate);
+  };
+})();
+</script>
+</body>
+</html>
